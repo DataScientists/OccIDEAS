@@ -60,7 +60,7 @@ to authorised OccIDEAS staff.
 **How long we keep it.**
 - **If you entered an employer code:** we keep your information for the period agreed with your employer
   for that study. To find out the period for your study, ask your employer or contact us.
-- **If you took part without a code:** we keep your information for 7 years, then delete it.
+- **If you used a trial code or took part without a code:** we keep your information for 7 years, then delete it.
 
 **Seeing or deleting your information.** Because we don't know who you are, we can only find your
 answers using your participant ID. Your participant ID is shown on your report. To ask to see, correct or delete your information, contact
