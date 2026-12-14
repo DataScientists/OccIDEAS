@@ -14,6 +14,9 @@
 		$scope.data = data;
 		$scope.$root.tabsLoading = false;
 		$scope.$storage = $sessionStorage;
+		self.referenceLabel = function() {
+			return $sessionStorage.referenceLabel || 'Reference Number';
+		};
 		$scope.isLangEnabledOnLoad = angular.copy($scope.$storage.langEnabled);
 
 
@@ -117,8 +120,9 @@
 		$scope.setSelectedInterview = function(interview) {
 			$scope.selectedInterview = interview;
 		};
-		$scope.awesIdMaxSize = $sessionStorage.awesIdLength;
-		$scope.awesIdPrefix = $sessionStorage.awesIdPrefix;
+		// Reference: 1-16 letters/digits. The AMR flow appends -P0 / -J<n> (DB column is varchar(20))
+		// and splits on "-", so hyphens, LIKE wildcards and URL-special characters are not allowed.
+		$scope.awesIdMaxSize = 16;
 		$scope.awesIdSize = 0;
 		$scope.participantFilter = {
 			idParticipant: null,
@@ -145,7 +149,7 @@
 					}
 
 				} else {
-					counter.append("Please enter a valid AWES ID");
+					counter.append("Please enter a valid " + self.referenceLabel() + " (up to 16 letters and numbers)");
 				}
 			} else {
 				if (!awesIdIsValid(elem.val())) {
@@ -164,11 +168,9 @@
 			$scope.searchAWESID = '';
 			var retValue = false;
 			$scope.awesIdSize = awesId.length;
-			if ($scope.awesIdSize == $scope.awesIdMaxSize) {
-				//if (_.startsWith(awesId, $scope.awesIdPrefix)) {
-					retValue = true;
-					$scope.searchAWESID = awesId;
-				//}
+			if (/^[A-Za-z0-9]{1,16}$/.test(awesId)) {
+				retValue = true;
+				$scope.searchAWESID = awesId;
 			}
 			return retValue;
 		}
@@ -282,7 +284,7 @@
 				}
 				InterviewsService.checkReferenceNumberExists($scope.searchAWESID).then(function(data) {
 					if (data.status == 200) {
-						if (confirm("This Participant ID has already been used. Would you like to add a duplicate?")) {
+						if (confirm("This " + self.referenceLabel() + " has already been used. Would you like to add a duplicate?")) {
 							$scope.addInterviewTabInterviewers(
 								-1, $scope.searchAWESID);
 						}
@@ -301,7 +303,7 @@
 			} else {
 				ngToast.create({
 					className: 'danger',
-					content: 'You need to add a valid AWES ID before you can start',
+					content: 'You need to add a valid ' + self.referenceLabel() + ' (up to 16 letters and numbers) before you can start',
 					animation: 'slide'
 				});
 			}
@@ -336,7 +338,7 @@
 			} else {
 				ngToast.create({
 					className: 'danger',
-					content: 'You need to add a valid AWES ID before you can start',
+					content: 'You need to add a valid ' + self.referenceLabel() + ' (up to 16 letters and numbers) before you can start',
 					animation: 'slide'
 				});
 			}
@@ -357,7 +359,7 @@
             } else {
                 ngToast.create({
                     className: 'danger',
-                    content: 'You need to add a valid AWES ID before you can start',
+                    content: 'You need to add a valid ' + self.referenceLabel() + ' (up to 16 letters and numbers) before you can start',
                     animation: 'slide'
                 });
             }

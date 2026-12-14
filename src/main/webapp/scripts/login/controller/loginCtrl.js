@@ -118,6 +118,16 @@
               }
             });
 
+            // Label shown for the participant reference (e.g. "AMR Reference Number" on AMR).
+            // Templates read it as storage.referenceLabel and fall back to "Reference Number".
+            SystemPropertyService.getByName("referenceNumberLabel").then(function(response) {
+              if(response.status == '200' && response.data && response.data.value) {
+                $sessionStorage.referenceLabel = response.data.value;
+              } else {
+                delete $sessionStorage.referenceLabel;
+              }
+            });
+
             SystemPropertyService.getByName("studyidlength").then(function(response) {
               if(response.status == '200') {
                 if(response.data) {

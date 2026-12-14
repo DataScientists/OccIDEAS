@@ -11,7 +11,7 @@
         <td>{{$index}}</td>
         <td filter="{idParticipant: 'text'}" title="'Participant Id'">{{participant.idParticipant}}</td>
         <td filter="{idinterview: 'text'}" title="'Interview Id'">{{participant.idinterview}}</td>
-        <td filter="{reference: 'text'}" title="'Study Id Number'">{{participant.reference}}</td>
+        <td filter="{reference: 'text'}" title="storage.referenceLabel || 'Reference Number'">{{participant.reference}}</td>
         <td filter="{status: 'select'}" filter-data="getInterviewStatusList()" title="'Participant Status'">
           Assessment in progress
         </td>

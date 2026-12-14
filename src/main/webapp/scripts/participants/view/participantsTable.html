@@ -1,9 +1,9 @@
 <div ng-cloak  >
 	<div>
 		<div class="row">
-			<md-input-container class="col-md-2" style="margin-left: 20px;"><label id="awesidlabel">Study ID</label>
+			<md-input-container class="col-md-2" style="margin-left: 20px;"><label id="awesidlabel">{{storage.referenceLabel || 'Reference Number'}}</label>
 				<input class="form-control" id="awesid" ng-keyup="filterAndValidate($event,this)"
-					   ng-model="vm.tableParams.filter().reference" placeholder="{{awesIdPrefix}}______"
+					   ng-model="vm.tableParams.filter().reference" placeholder="Letters and numbers" maxlength="16"
 					   required
 					   type="text"/>
 				<div class="md-errors-spacer" id="awesidcounter">
@@ -47,7 +47,7 @@
 				<tr ng-repeat="participant in $data">
 					<td filter="{idParticipant: 'text'}" title="'Participant Id'">{{participant.idParticipant}}</td>
 					<td ng-if="!vm.usesParticipantDetails" filter="{idinterview: 'text'}" title="'Interview Id'">{{participant.idinterview}}</td>
-					<td filter="{reference: 'text'}" title="'Study Id Number'">{{participant.reference}}</td>
+					<td filter="{reference: 'text'}" title="storage.referenceLabel || 'Reference Number'">{{participant.reference}}</td>
 					<td ng-if="!vm.usesParticipantDetails" filter="{status: 'select'}" filter-data="getInterviewStatusList()" title="'Participant Status'">
 						{{participant.statusDescription}}
 					</td>

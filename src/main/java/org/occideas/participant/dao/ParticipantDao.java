@@ -106,7 +106,7 @@ public class ParticipantDao implements IParticipantDao {
     CriteriaQuery<Participant> criteria = builder.createQuery(Participant.class);
     Root<Participant> root = criteria.from(Participant.class);
     final CriteriaQuery<Participant> select = criteria.select(root);
-    select.where(builder.like(root.get("reference"), referenceNumberPrefix + "%"),
+    select.where(builder.like(root.get("reference"), referenceNumberPrefix + "-%"),
             builder.equal(root.get("deleted"), 0));
     Query<Participant> query = sessionFactory.getCurrentSession().createQuery(criteria);
     

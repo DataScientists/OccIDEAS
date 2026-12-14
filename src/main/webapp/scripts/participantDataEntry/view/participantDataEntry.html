@@ -11,7 +11,7 @@
 		<table ng-if="showParticipantDetails">
 			<tbody>
 				<tr>
-					<td><label>Reference Number:</label></td>
+					<td><label>{{storage.referenceLabel || 'Reference Number'}}:</label></td>
 					<td>{{participant.reference }}</td>
 				</tr>
 				<tr>
@@ -28,7 +28,7 @@
 					</select><span permission="['ROLE_INTERVIEWERA','ROLE_ALLOCATOR']">{{vm.yearOfBirth.detailValue}}</span></td>
 				</tr>
 				<tr>
-					<td><label for="gender">Gender:</label></td>
+					<td><label for="gender">Sex:</label></td>
 					<td><select id="gender" name="gender" ng-model="vm.gender.detailValue"
 						permission="['ROLE_DATAENTRY']">
 							<option value="male">Male</option>

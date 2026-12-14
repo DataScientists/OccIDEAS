@@ -338,8 +338,8 @@
             return detailName.replace(/^R\d+-/, '');
         };
         self.extractAfterHyphen = function(inputString) {
-            // Ensure the input follows the pattern: 5 digits followed by a hyphen
-            if (/^\d{5}-/.test(inputString)) {
+            // References are <letters/digits>-<suffix> (e.g. ABC123-J1); show only the suffix
+            if (/^[A-Za-z0-9]+-/.test(inputString)) {
                 return inputString.split('-')[1] || inputString;
             }
             return inputString; // Return the original string if the format doesn't match
