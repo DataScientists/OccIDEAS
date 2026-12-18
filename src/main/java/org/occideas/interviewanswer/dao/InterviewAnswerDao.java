@@ -214,6 +214,12 @@ public class InterviewAnswerDao implements IInterviewAnswerDao {
 
   private boolean shouldQueueQuestion(InterviewAnswer ia, SystemPropertyVO filterStudyAgentFlag, InterviewQuestion iqQueue) {
     if (filterStudyAgentFlag != null && "true".equals(filterStudyAgentFlag.getValue().toLowerCase().trim())) {
+      // The intro module is never study-agent filtered, so it has no /opt/data/modules CSV
+      // (preloadActiveIntro skips it). Queue its questions without looking for one.
+      SystemPropertyVO introModule = systemPropertyService.getByName(Constant.STUDY_INTRO);
+      if (introModule != null && String.valueOf(ia.getTopNodeId()).equals(introModule.getValue().trim())) {
+        return true;
+      }
       String[] listOfIdNodes;
       try {
         listOfIdNodes = studyAgentUtil.getStudyAgentCSV(String.valueOf(ia.getTopNodeId()));

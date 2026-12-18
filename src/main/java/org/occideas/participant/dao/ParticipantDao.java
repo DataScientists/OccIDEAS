@@ -100,6 +100,16 @@ public class ParticipantDao implements IParticipantDao {
   }
   
   @Override
+  public List<String> getJobReferencesIncludingDeleted(String referenceNumberPrefix) {
+    CriteriaBuilder builder = sessionFactory.getCurrentSession().getCriteriaBuilder();
+    CriteriaQuery<String> criteria = builder.createQuery(String.class);
+    Root<Participant> root = criteria.from(Participant.class);
+    criteria.select(root.get("reference"))
+            .where(builder.like(root.get("reference"), referenceNumberPrefix + "-J%"));
+    return sessionFactory.getCurrentSession().createQuery(criteria).getResultList();
+  }
+
+  @Override
   public List<Participant> getByReferenceNumberPrefix(String referenceNumberPrefix) {
 
     CriteriaBuilder builder = sessionFactory.getCurrentSession().getCriteriaBuilder();

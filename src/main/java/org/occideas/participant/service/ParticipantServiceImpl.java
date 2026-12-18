@@ -214,6 +214,38 @@ public class ParticipantServiceImpl implements ParticipantService {
     return null;
   }
 
+	private static final java.util.regex.Pattern JOB_REFERENCE = java.util.regex.Pattern.compile("^(.+)-J(\\d+)$");
+
+	@Override
+	public int getNextJobNumber(String referenceNumberPrefix) {
+		int highest = 0;
+		for (String reference : participantDao.getJobReferencesIncludingDeleted(referenceNumberPrefix)) {
+			java.util.regex.Matcher matcher = JOB_REFERENCE.matcher(reference);
+			if (matcher.matches() && matcher.group(1).equals(referenceNumberPrefix)) {
+				highest = Math.max(highest, Integer.parseInt(matcher.group(2)));
+			}
+		}
+		return highest + 1;
+	}
+
+	@Override
+	public void removeJob(long idParticipant) {
+		Participant job = participantDao.get(idParticipant);
+		if (job == null || (job.getDeleted() != null && job.getDeleted() != 0)) {
+			throw new IllegalStateException("This job no longer exists. Please refresh the page.");
+		}
+		java.util.regex.Matcher matcher = JOB_REFERENCE.matcher(job.getReference());
+		if (!matcher.matches()) {
+			throw new IllegalStateException(job.getReference() + " is not a job and can't be removed here.");
+		}
+		if (job.getStatus() != 0) {
+			throw new IllegalStateException("J" + matcher.group(2) + " can't be removed because its interview has "
+					+ "started. Please contact your system administrator.");
+		}
+		job.setDeleted(1);
+		participantDao.saveOrUpdate(job);
+	}
+
 	@Override
 	public List<ParticipantVO> getByReferenceNumberPrefix(String referenceNumberPrefix) {
 		List<Participant> participants = participantDao.getByReferenceNumberPrefix(referenceNumberPrefix);

@@ -645,6 +645,102 @@ public class QSFClient implements IQSFClient {
 
 
     @Override
+    public java.util.List<String> findSurveyIdsByName(String name) {
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        String next = qualtricsConfig.getUrl().replaceAll("/+$", "") + "/API/v3/surveys";
+        try {
+            while (next != null && !next.isEmpty()) {
+                String body = ClientBuilder.newBuilder().withConfig(clientConfig).build()
+                        .target(next)
+                        .request(javax.ws.rs.core.MediaType.APPLICATION_JSON)
+                        .header("X-API-TOKEN", qualtricsConfig.getApiToken())
+                        .get(String.class);
+                com.fasterxml.jackson.databind.JsonNode result = JSON_MAPPER.readTree(body).path("result");
+                for (com.fasterxml.jackson.databind.JsonNode survey : result.path("elements")) {
+                    if (name.equals(survey.path("name").asText())) {
+                        ids.add(survey.path("id").asText());
+                    }
+                }
+                next = result.path("nextPage").isTextual() ? result.path("nextPage").asText() : null;
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not list Qualtrics surveys: " + e.getMessage(), e);
+        }
+        return ids;
+    }
+
+    @Override
+    public int getRecordedResponseCount(String surveyId) {
+        try {
+            String body = ClientBuilder.newBuilder().withConfig(clientConfig).build()
+                    .target(qualtricsConfig.getUrl())
+                    .path("API/v3/surveys")
+                    .path(surveyId)
+                    .request(javax.ws.rs.core.MediaType.APPLICATION_JSON)
+                    .header("X-API-TOKEN", qualtricsConfig.getApiToken())
+                    .get(String.class);
+            com.fasterxml.jackson.databind.JsonNode counts = JSON_MAPPER.readTree(body).path("result").path("responseCounts");
+            return counts.path("auditable").isNumber() ? counts.path("auditable").asInt() : -1;
+        } catch (Exception e) {
+            log.error("Could not read response count for survey " + surveyId, e);
+            return -1;
+        }
+    }
+
+    @Override
+    public void ensureEmbeddedDataField(String surveyId, String field) {
+        javax.ws.rs.client.WebTarget flowTarget = ClientBuilder.newBuilder().withConfig(clientConfig).build()
+                .target(qualtricsConfig.getUrl())
+                .path("API/v3/survey-definitions")
+                .path(surveyId)
+                .path("flow");
+        try {
+            // Work on raw JSON so nothing Qualtrics returns is lost when the flow is written back.
+            String body = flowTarget.request(javax.ws.rs.core.MediaType.APPLICATION_JSON)
+                    .header("X-API-TOKEN", qualtricsConfig.getApiToken())
+                    .get(String.class);
+            com.fasterxml.jackson.databind.node.ObjectNode flow =
+                    (com.fasterxml.jackson.databind.node.ObjectNode) JSON_MAPPER.readTree(body).path("result");
+            com.fasterxml.jackson.databind.node.ArrayNode elements = (com.fasterxml.jackson.databind.node.ArrayNode) flow.path("Flow");
+            for (com.fasterxml.jackson.databind.JsonNode element : elements) {
+                for (com.fasterxml.jackson.databind.JsonNode data : element.path("EmbeddedData")) {
+                    if (field.equals(data.path("Field").asText())) {
+                        log.info("Survey {} already has embedded data field {}", surveyId, field);
+                        return;
+                    }
+                }
+            }
+            com.fasterxml.jackson.databind.node.ObjectNode properties = flow.with("Properties");
+            int count = properties.path("Count").asInt(elements.size() + 1) + 1;
+            properties.put("Count", count);
+
+            com.fasterxml.jackson.databind.node.ObjectNode embedded = JSON_MAPPER.createObjectNode();
+            embedded.put("Type", "EmbeddedData");
+            embedded.put("FlowID", "FL_" + count);
+            com.fasterxml.jackson.databind.node.ObjectNode data = embedded.putArray("EmbeddedData").addObject();
+            data.put("Description", field);
+            data.put("Type", "Recipient"); // value comes from the survey link / panel, not set in the survey
+            data.put("Field", field);
+            data.put("VariableType", "String");
+            data.putArray("DataVisibility");
+            data.put("AnalyzeText", false);
+            elements.insert(0, embedded);
+
+            String reply = flowTarget.request(javax.ws.rs.core.MediaType.APPLICATION_JSON)
+                    .header("X-API-TOKEN", qualtricsConfig.getApiToken())
+                    .put(Entity.entity(JSON_MAPPER.writeValueAsString(flow), MediaType.APPLICATION_JSON), String.class);
+            log.info("Added embedded data field {} to survey {}: {}", field, surveyId, reply);
+        } catch (javax.ws.rs.WebApplicationException e) {
+            String detail = e.getResponse().hasEntity() ? e.getResponse().readEntity(String.class) : "";
+            throw new IllegalStateException("Could not add embedded data field " + field + " to survey " + surveyId
+                    + ": " + e.getMessage() + " " + detail, e);
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not add embedded data field " + field + " to survey " + surveyId
+                    + ": " + e.getMessage(), e);
+        }
+    }
+
+    @Override
     public Response updateFlow(String surveyId, Flow flow) {
         MultivaluedMap<String, Object> headers = new MultivaluedHashMap<String, Object>();
         headers.add("X-API-TOKEN", qualtricsConfig.getApiToken());

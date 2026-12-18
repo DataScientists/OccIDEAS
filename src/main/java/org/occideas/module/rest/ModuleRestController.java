@@ -100,9 +100,10 @@ public class ModuleRestController implements BaseRestController<ModuleVO> {
     @Consumes(value = javax.ws.rs.core.MediaType.APPLICATION_JSON)
     @Produces(value = javax.ws.rs.core.MediaType.APPLICATION_JSON)
     public Response convertModuleToApplicationQSF(@QueryParam("id") Long id,
-                                                  @QueryParam("filter") boolean filterStudy) throws IOException {
+                                                  @QueryParam("filter") boolean filterStudy,
+                                                  @QueryParam("replace") boolean replaceExisting) throws IOException {
         try {
-            service.manualBuildQSF(id, filterStudy);
+            service.manualBuildQSF(id, filterStudy, replaceExisting);
             //hack for entering all modules
         //    ArrayList<Long> allJobModuleIds = new ArrayList<Long>();
         //    allJobModuleIds.add(id);

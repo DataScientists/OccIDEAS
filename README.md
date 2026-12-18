@@ -79,3 +79,29 @@ ProxyPreserveHost On
 
 Test at the URL
  - Ensure file permission granted on /opt/data/modules and /opt/data/reports and any other folder in the application.properties config file e.g. chown -R ubuntu /opt/data
+
+## Admin: removing an AMR job whose interview has started
+
+Data-entry users can remove a job (`<ref>-J<n>`) from the Participant Details page only while its
+interview hasn't started (status 0) and no other job is allocated "Same as" it. Anything else is
+blocked in the app and has to be done by an admin. Check Qualtrics for that job's responses
+(`AMRID = <ref>-J<n>`) before going ahead.
+
+Always **soft delete** (`deleted = 1`). Never `DELETE` the rows: the job's interview, notes and details
+would be orphaned, and the app relies on the deleted row so the job number is never reused.
+
+```sql
+-- 1. Find the job (replace ABC123 with the participant's reference)
+SELECT idParticipant, reference, status, deleted FROM Participant WHERE reference LIKE 'ABC123-%';
+
+-- 2. Make sure no other active job is allocated "Same as" it (replace J3 with the job number).
+--    If this returns rows, change those jobs' allocations first.
+SELECT i.referenceNumber, n.text
+FROM Note n JOIN Interview i ON i.idinterview = n.interviewId
+JOIN Participant p ON p.idParticipant = i.idParticipant AND p.deleted = 0
+WHERE i.referenceNumber LIKE 'ABC123-J%' AND n.type = 'AMRSurveyLink'
+  AND (n.deleted IS NULL OR n.deleted = 0) AND n.text = 'SameAs-J3';
+
+-- 3. Soft delete the job
+UPDATE Participant SET deleted = 1 WHERE reference = 'ABC123-J3' AND deleted = 0;
+```

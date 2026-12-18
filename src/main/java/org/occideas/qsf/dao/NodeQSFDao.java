@@ -32,6 +32,17 @@ public class NodeQSFDao implements INodeQSFDao {
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void deleteSurveyRecords(String surveyId) {
+        sessionFactory.getCurrentSession()
+                .createQuery("delete from QSFQuestionMapper m where m.id.surveyId = :surveyId")
+                .setParameter("surveyId", surveyId).executeUpdate();
+        sessionFactory.getCurrentSession()
+                .createQuery("delete from NodeQSF n where n.surveyId = :surveyId")
+                .setParameter("surveyId", surveyId).executeUpdate();
+    }
+
+    @Override
     public String getSurveyIdByIdNode(long idNode) {
         List<NodeQSF> results = list(new NodeQSFFilter<Long>("idNode", idNode));
         if (results.isEmpty()) {

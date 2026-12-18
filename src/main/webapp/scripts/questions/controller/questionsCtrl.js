@@ -1935,9 +1935,10 @@
     }
     if(auth.isLoggedIn() && auth.userHasPermission(['ROLE_ADMIN', 'ROLE_ADMIN'])) {
         $scope.moduleMenuOptions.unshift(['Export to Qualtrics',function($itemScope){
+          $itemScope.qsfExport = { replaceExisting: false };
 
           $itemScope.triggerExport = ($modelValue) => {
-            ModulesService.convertModuleToApplicationQSF($modelValue.idNode,false)
+            ModulesService.convertModuleToApplicationQSF($modelValue.idNode,false,$itemScope.qsfExport.replaceExisting)
                 .then(function(response){
                   if(response.status == 200) {
                     ngToast.create({
@@ -1955,7 +1956,7 @@
                 });
           };
           $itemScope.triggerExportStudyAgent = ($modelValue) => {
-            ModulesService.convertModuleToApplicationQSF($modelValue.idNode,true)
+            ModulesService.convertModuleToApplicationQSF($modelValue.idNode,true,$itemScope.qsfExport.replaceExisting)
                 .then(function(response){
                   if(response.status == 200) {
                     ngToast.create({

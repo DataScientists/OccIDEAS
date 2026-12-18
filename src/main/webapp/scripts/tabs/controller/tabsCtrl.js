@@ -909,6 +909,15 @@
 			$rootScope.tabsLoading = true;
 			safeDigest($rootScope.tabsLoading);
 		};
+		// Closes any open tab with this title (e.g. a removed job's "Job X-J3" tab).
+		$scope.closeTabByTitle = function(title) {
+			for (var i = tabs.length - 1; i >= 0; i--) {
+				if (tabs[i].title === title) {
+					tabs.splice(i, 1);
+					$scope.tabOptions.splice(i, 1);
+				}
+			}
+		};
 		$scope.removeCurrentTab = function(){
 		    var index = $scope.selectedIndex;
         	tabs.splice(index, 1);

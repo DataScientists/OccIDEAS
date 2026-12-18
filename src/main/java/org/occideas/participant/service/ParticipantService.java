@@ -42,6 +42,13 @@ public interface ParticipantService extends BaseService<ParticipantVO> {
   
   List<ParticipantVO> getByReferenceNumberPrefix(String referenceNumberPrefix);
 
+  // Next free job number for <prefix>: highest J number ever used (deleted jobs included) + 1.
+  int getNextJobNumber(String referenceNumberPrefix);
+
+  // Soft-deletes a job (<prefix>-J<n>) whose interview has not started (status 0).
+  // Throws IllegalStateException with a user-facing message otherwise.
+  void removeJob(long idParticipant);
+
   Boolean checkIfStudyAgentPreLoaded();
 
   void softDeleteAll();

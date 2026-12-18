@@ -2,9 +2,9 @@
   angular.module('occIDEASApp.Participants')
     .service('ParticipantsService', ParticipantsService);
 
-  ParticipantsService.$inject = ['$http'];
+  ParticipantsService.$inject = ['$http', '$q'];
 
-  function ParticipantsService($http) {
+  function ParticipantsService($http, $q) {
     var apiUrl = 'web/rest/';
     var modulesUrl = apiUrl + 'participant';
     var apiKey = '';
@@ -167,7 +167,31 @@
 		  return request.then(handleSuccess1, handleError);
 	  }
 
+	  // Next free job number for a participant (deleted jobs count, so numbers are never reused).
+	  function getNextJobNumber(referenceNumberPrefix) {
+		  return $http({
+			  method: 'GET',
+			  url: 'web/rest/participant/nextJobNumber?referenceNumberPrefix=' + encodeURIComponent(referenceNumberPrefix)
+		  }).then(function(response) {
+			  return response.data;
+		  });
+	  }
+
+	  // Soft-deletes a job. Rejects with the server's message (e.g. interview already started).
+	  function removeJob(idParticipant) {
+		  return $http({
+			  method: 'POST',
+			  url: 'web/rest/participant/removeJob?idParticipant=' + encodeURIComponent(idParticipant)
+		  }).catch(function(response) {
+			  var message = (typeof response.data === 'string' && response.data) ? response.data
+				  : 'The job could not be removed. Please try again.';
+			  return $q.reject(message);
+		  });
+	  }
+
     return {
+      getNextJobNumber: getNextJobNumber,
+      removeJob: removeJob,
       getNextQuestion: getNextQuestion,
       checkExists: checkExists,
       getParticipants: getParticipants,

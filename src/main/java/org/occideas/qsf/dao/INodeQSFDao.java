@@ -8,6 +8,9 @@ public interface INodeQSFDao {
 
     String save(String surveyId, long idNode, String results);
 
+    /** Removes the node_qsf row and QUALTRICS_QUESTION_MAPPER rows for a survey. */
+    void deleteSurveyRecords(String surveyId);
+
     String getSurveyIdByIdNode(long idNode);
 
     NodeQSF getByIdNode(long idNode);

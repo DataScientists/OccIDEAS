@@ -10,6 +10,12 @@
                      $mdDialog, SystemPropertyService, $ngToast, InterviewsService, $sessionStorage) {
     var self = this;
     self.isDeleting = false;
+
+    // Admin tools page: Voxco / IPSOS / Other panels start collapsed (not used by every deployment).
+    self.toolPanels = { voxco: false, ipsos: false, other: false };
+    self.toggleToolPanel = function(name) {
+      self.toolPanels[name] = !self.toolPanels[name];
+    };
     var dirtyCellsByRow = [];
     var invalidCellsByRow = [];
     self.cancel = cancel;
@@ -222,6 +228,48 @@
           });
         }
       });
+    };
+
+    self.exportAllToQualtrics = function(){
+      var failed = function(response){
+        $ngToast.create({
+          className: 'danger',
+          content: 'Export All Surveys to Qualtrics failed: ' + ((response && response.data) || 'check the logs.'),
+          dismissButton: true,
+          dismissOnClick: false,
+          animation: 'slide'
+        });
+      };
+      AdminService.exportAllToQualtricsPreview().then(function(response){
+        if (response.status != '200') { failed(response); return; }
+        var modules = response.data.modules || [];
+        if (!modules.length) {
+          $ngToast.create({ className: 'warning', content: 'There are no job modules to export.', animation: 'slide' });
+          return;
+        }
+        var confirm = $mdDialog.confirm()
+          .title('Export all surveys to Qualtrics?')
+          .textContent('Exports ' + modules.length + ' job modules (' + modules.join(', ') + ') in full to '
+            + response.data.qualtricsUrl + '. An existing survey with the same name is deleted and recreated, '
+            + 'unless it has recorded responses, in which case that module is skipped. Results are written to the server log.')
+          .ariaLabel('Export all surveys to Qualtrics')
+          .ok('Export ' + modules.length + ' surveys')
+          .cancel('Cancel');
+        $mdDialog.show(confirm).then(function(){
+          AdminService.exportAllToQualtrics(true).then(function(startResponse){
+            if (startResponse.status == '200') {
+              $ngToast.create({
+                className: 'success',
+                content: 'Export of ' + modules.length + ' surveys to Qualtrics started. This takes a few minutes; '
+                  + 'the server log has a summary when it finishes.',
+                animation: 'slide'
+              });
+            } else {
+              failed(startResponse);
+            }
+          }, failed);
+        });
+      }, failed);
     };
 
     self.exportAllToVoxco = function(){

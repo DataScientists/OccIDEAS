@@ -42,6 +42,26 @@
     return $cacheFactory('tabs-cache');
   }
 
+  // Loads the active intro module (SYS_CONFIG activeIntro) for the participant data entry tabs.
+  // Uses the value stored at login, and falls back to fetching it if the session doesn't have it.
+  function findActiveIntroQuestions($q, $sessionStorage, SystemPropertyService, QuestionsService) {
+    var stored = $sessionStorage.activeIntro;
+    var introId = (stored && stored.value)
+      ? $q.when(stored.value)
+      : SystemPropertyService.getByName('activeIntro').then(function(response) {
+          if (response.status == 200 && response.data && response.data.value) {
+            $sessionStorage.activeIntro = response.data;
+            return response.data.value;
+          }
+          return $q.reject('activeIntro is not set in system property');
+        });
+    return introId.then(function(id) {
+      return QuestionsService.findQuestions(id, 'M');
+    }).then(function(response) {
+      return response.data;
+    });
+  }
+
   Config.$inject = ['$stateProvider', '$windowProvider', '$rootScopeProvider', '$stickyStateProvider'];
 
   function Config($stateProvider, $windowProvider, $rootScopeProvider, $stickyStateProvider) {
@@ -831,12 +851,8 @@
           controller: 'ParticipantDetailsCtrl as vm',
           params: {row: null, module: null, interviewId: null, startWithReferenceNumber: null},
           resolve: {
-            data: function($stateParams, QuestionsService) {
-                return QuestionsService.findQuestions(77716, 'M')
-                  .then(function(response) {
-                    $log.info("Data getting from findModule AJAX ...");
-                    return response.data;
-                  });
+            data: function($q, $sessionStorage, SystemPropertyService, QuestionsService) {
+                return findActiveIntroQuestions($q, $sessionStorage, SystemPropertyService, QuestionsService);
             },
 			mapping: function($stateParams, InterviewsService) {
 
@@ -876,13 +892,9 @@
             controller: 'ParticipantDataEntryCtrl as vm',
             params: {startWithReferenceNumber: null},
             resolve: {
-              data: function($stateParams, QuestionsService) {
-                  return QuestionsService.findQuestions(77716, 'M')
-                    .then(function(response) {
-                      $log.info("Data getting from findModule AJAX ...");
-                      return response.data;
-                    });
-              },
+              data: function($q, $sessionStorage, SystemPropertyService, QuestionsService) {
+                return findActiveIntroQuestions($q, $sessionStorage, SystemPropertyService, QuestionsService);
+            },
               startWithReferenceNumber: function($stateParams) {
                 return $stateParams.startWithReferenceNumber;
               }
@@ -902,11 +914,8 @@
           controller: 'ParticipantDataEntryCtrl as vm',
           params: {startWithReferenceNumber: null},
           resolve: {
-            data: function($stateParams, QuestionsService) {
-                return QuestionsService.findQuestions(77716, 'M').then(function(response) {
-                  $log.info("Data getting from findQuestions AJAX ...");
-                  return response.data;
-                });
+            data: function($q, $sessionStorage, SystemPropertyService, QuestionsService) {
+                return findActiveIntroQuestions($q, $sessionStorage, SystemPropertyService, QuestionsService);
             },
             startWithReferenceNumber: function($stateParams) {
                 return $stateParams.startWithReferenceNumber;
@@ -926,12 +935,9 @@
             controller: 'ParticipantDataEntryJobCtrl as vm',
             params: {startWithReferenceNumber: null},
             resolve: {
-              data: function($stateParams, QuestionsService) {
-                  return QuestionsService.findQuestions(77716, 'M').then(function(response) {
-                    $log.info("Data getting from findQuestions AJAX ...");
-                    return response.data;
-                  });
-              },
+              data: function($q, $sessionStorage, SystemPropertyService, QuestionsService) {
+                return findActiveIntroQuestions($q, $sessionStorage, SystemPropertyService, QuestionsService);
+            },
               startWithReferenceNumber: function($stateParams) {
                   return $stateParams.startWithReferenceNumber;
               }

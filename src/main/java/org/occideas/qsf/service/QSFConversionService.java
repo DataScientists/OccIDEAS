@@ -28,6 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class QSFConversionService {
 
     private final Logger log = LogManager.getLogger(this.getClass());
+    static final String AMRID_FIELD = "AMRID";
 
     @Autowired
     private NodeDao nodeDao;
@@ -46,6 +47,30 @@ public class QSFConversionService {
     private final Configuration configuration = new Configuration("UseText");
 
     public String uploadQSF(JobModule jobModule, List<String> filterIds) {
+        return uploadQSF(jobModule, filterIds, false);
+    }
+
+    /** Thrown when a replace is refused because an existing survey has (or may have) recorded responses. */
+    public static class SurveyHasResponsesException extends GenericException {
+        public SurveyHasResponsesException(String message) {
+            super(message);
+        }
+    }
+
+    /** Full (unfiltered) export of one module, committed on its own so a batch can carry on after a failure. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public String exportModule(long idNode, boolean replaceExisting) {
+        Node node = nodeDao.getNode(idNode);
+        if (!(node instanceof JobModule)) {
+            throw new GenericException("Node " + idNode + " is not a module");
+        }
+        return uploadQSF((JobModule) node, Collections.emptyList(), replaceExisting);
+    }
+
+    public String uploadQSF(JobModule jobModule, List<String> filterIds, boolean replaceExisting) {
+        if (replaceExisting) {
+            deleteExistingSurveys(jobModule.getName());
+        }
         SurveyCreateResult surveyCreateResult = createSurvey(jobModule, jobModule.getName());
         if (Objects.isNull(surveyCreateResult)) {
             String message = "Error: SurveyCreateResult is null from qualtrics survey during creation of survey";
@@ -64,6 +89,8 @@ public class QSFConversionService {
         GetBlockElementResult getBlockElementResult = getBlock(surveyId, blockId);
         createPageBreaks(getBlockElementResult);
         iqsfClient.updateBlock(surveyId, blockId, getBlockElementResult);
+        // Capture ?AMRID=<ref>-J<n> from the survey link; the response import matches participants on it.
+        iqsfClient.ensureEmbeddedDataField(surveyId, AMRID_FIELD);
         /*final Response surveyOptions = iqsfClient.getSurveyOptions(surveyId);
         log.info("Current survey options {}", surveyOptions);
         SurveyOptionResponse options = (SurveyOptionResponse) surveyOptions.getEntity();
@@ -101,7 +128,7 @@ public class QSFConversionService {
 
                         if (!question.getChildNodes().isEmpty()) {
                             Long freetextIdNode = getFreeTextIdNode(question);
-                            SurveyCreateResponse surveyCreateResponse = (SurveyCreateResponse) responseQuestion.getEntity();
+                            SurveyCreateResponse surveyCreateResponse = requireQuestionCreated(responseQuestion, question);
                             String qualtricsQID = surveyCreateResponse.getResult().getQuestionId();
                             questionAnswerWrapper.setQualtricsQID(qualtricsQID);
                             qsfQuestionMapperDao.save(new QSFQuestionMapper(new QSFQuestionMapperId(surveyId, qualtricsQID), question.getIdNode(), question.getType(), question.getName(), freetextIdNode));
@@ -119,6 +146,46 @@ public class QSFConversionService {
                         }
                     }
                 });
+    }
+
+    /**
+     * Deletes surveys in the connected Qualtrics account named exactly like the module, so a re-export
+     * doesn't leave duplicates (the response import finds the module by survey name). Refuses, before
+     * deleting anything, if any of them has recorded responses or its count can't be read.
+     */
+    private void deleteExistingSurveys(String surveyName) {
+        List<String> existing = iqsfClient.findSurveyIdsByName(surveyName);
+        log.info("Replace requested for '{}': {} existing survey(s) {}", surveyName, existing.size(), existing);
+        for (String surveyId : existing) {
+            int responses = iqsfClient.getRecordedResponseCount(surveyId);
+            if (responses != 0) {
+                String message = "Not replacing '" + surveyName + "': existing survey " + surveyId
+                        + (responses < 0 ? " - could not check its responses." : " has " + responses + " recorded response(s).")
+                        + " Nothing was deleted or exported.";
+                log.error(message);
+                throw new SurveyHasResponsesException(message);
+            }
+        }
+        for (String surveyId : existing) {
+            Response deleted = iqsfClient.deleteSurvey(surveyId);
+            if (deleted.getStatus() != 200) {
+                String message = "Could not delete existing survey " + surveyId + " for '" + surveyName + "': " + deleted.getEntity();
+                log.error(message);
+                throw new GenericException(message);
+            }
+            nodeQSFDao.deleteSurveyRecords(surveyId);
+            log.info("Deleted existing Qualtrics survey {} ('{}') and its OccIDEAS mappings", surveyId, surveyName);
+        }
+    }
+
+    private SurveyCreateResponse requireQuestionCreated(Response response, Question question) {
+        Object entity = response.getEntity();
+        if (entity instanceof SurveyCreateResponse) {
+            return (SurveyCreateResponse) entity;
+        }
+        String message = "Qualtrics rejected question " + question.getIdNode() + " (" + question.getNumber() + " " + question.getName() + "): " + entity;
+        log.error(message);
+        throw new GenericException(message);
     }
 
     private Long getFreeTextIdNode(Question question) {
@@ -155,7 +222,7 @@ public class QSFConversionService {
 
                         SimpleQuestionPayload questionPayload = buildQuestionPayload(questionAnswerWrapper);
                         Response responseQuestion = iqsfClient.createQuestion(surveyId, questionPayload, null);
-                        SurveyCreateResponse surveyCreateResponse = (SurveyCreateResponse) responseQuestion.getEntity();
+                        SurveyCreateResponse surveyCreateResponse = requireQuestionCreated(responseQuestion, question);
                         String qualtricsQID = surveyCreateResponse.getResult().getQuestionId();
                         questionAnswerWrapper.setQualtricsQID(qualtricsQID);
                         if (!question.getChildNodes().isEmpty()) {
@@ -187,7 +254,8 @@ public class QSFConversionService {
             throw new GenericException("Question with child nodes are not allowed " + question.getIdNode());
         }
         SimpleQuestionPayload simpleQuestionPayload = new SimpleQuestionPayload();
-        simpleQuestionPayload.setQuestionId(String.valueOf(question.getIdNode()));
+        // No QuestionID: Qualtrics now rejects IDs not shaped "QID..." and assigns its own anyway
+        // (we store the QID it returns in QUALTRICS_QUESTION_MAPPER).
         simpleQuestionPayload.setQuestionText(question.getName());
         QSFQuestionType questionTypeBaseOnAnswers = getQuestionTypeBaseOnAnswers(question);
         simpleQuestionPayload.setQuestionType(questionTypeBaseOnAnswers.getType());

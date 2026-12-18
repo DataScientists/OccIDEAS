@@ -18,8 +18,9 @@
       return request.then(handleSuccess, handleError);
     }
 
-    function convertModuleToApplicationQSF(idNode,filterStudyAgent) {
-        var restUrl = 'web/rest/module/convertModuleToApplicationQSF?id=' + idNode+'&filter='+filterStudyAgent;
+    function convertModuleToApplicationQSF(idNode,filterStudyAgent,replaceExisting) {
+        var restUrl = 'web/rest/module/convertModuleToApplicationQSF?id=' + idNode+'&filter='+filterStudyAgent
+            +'&replace='+(replaceExisting ? 'true' : 'false');
 
         var request = $http({
           method: 'GET',

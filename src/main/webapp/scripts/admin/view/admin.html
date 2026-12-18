@@ -1,85 +1,154 @@
 <div ng-cloak>
-  <div class="panel panel-default">
-<!--     <button class="btn btn-default" -->
-<!--             ng-click="vm.listTranslations()" -->
-<!--             type="button">List Languages -->
-<!--     </button> -->
-    <button class="btn btn-default" ng-click="vm.showRandomInterviews()"
-            style="margin-left:3px;"
-            type="button">Create Random Interviews
-    </button>
-    <button class="btn btn-default" ng-click="vm.preloadActiveIntro()"
-            style="margin-left:3px;"
-            data-toggle="tooltip"
-            confirm="Are you sure to preload study agents? this will also purge the existing modules"
-            title="Filter modules by agents to create study specific modules"
-            type="button">Create Study Specific Modules
-    </button>
-    <button class="btn btn-default" ng-click="vm.importJSONs()"
-            style="margin-left:3px;"
-            data-toggle="tooltip"
-            type="button">Purge Participants
-    </button>
-    <button class="btn btn-default" ng-click="vm.purgeModule()" data-toggle="tooltip"
-            style="margin-left:3px;" title="Removes study specific modules."
-            type="button">Clean up Study Specific Modules
-    </button>
-    <button class="btn btn-default" ng-click="vm.purgeParticipantsBtn()"
-            style="margin-left:3px;" data-toggle="tooltip"
-            title="This will permanently delete all participants and assessments"
-            type="button">Import JSONs
-    </button>
-    
-    <button class="btn btn-default" ng-click="vm.importLibraryDialog()"
-            style="margin-left:3px;" data-toggle="tooltip" title="Import library from another database."
-            type="button">Import Library Modules
-    </button>
-    <button class="btn btn-default" ng-click="vm.cleanOrphans()"
-            style="margin-left:3px;"
-            type="button" data-toggle="tooltip" title="Used to delete questions/answers without parent module/question.">
-            Clean Orphans Nodes
-    </button>
-   <!--   <button class="btn btn-default" ng-click="vm.deleteQSFSurveys()" data-toggle="tooltip"
-            style="margin-left:3px;" title="Warning! Deletes All QSF Surveys"
-            type="button">Delete All QSF Surveys
-    </button> -->
-    <button class="btn btn-default" ng-click="vm.importQSFResponses()" data-toggle="tooltip"
-            style="margin-left:3px;" title="Downloads and imports qualtrics survey responses from previously imported surveys"
-            type="button">Import Qualtrics Responses
-    </button>
-    <button class="btn btn-default" ng-click="vm.openCopySurveys()" data-toggle="tooltip"
-            style="margin-left:3px;" title="Copy Qualtrics Surveys"
-            type="button">Copy Qualtrics Surveys
-    </button>
-    <button class="btn btn-default" ng-click="vm.createQSFTranslationModule()" data-toggle="tooltip"
-            style="margin-left:3px;" title="Create Qualtrics Translation Module"
-            type="button">Create Qualtrics Translation Module
-    </button>
-    <button class="btn btn-default" ng-click="vm.exportAllToVoxco()" data-toggle="tooltip"
-            style="margin-left:3px;" title="Exports all surveys to Voxco"
-            type="button">Export All Surveys to Voxco
-    </button>
-    <button class="btn btn-default" ng-click="vm.importVoxcoResponse()" data-toggle="tooltip"
-            style="margin-left:3px;" title="Downloads and imports voxco survey responses from previously imported surveys"
-            type="button">Import Voxco Responses
-    </button>
-      <button class="btn btn-default" ng-click="vm.validateVoxcoQuestions()" data-toggle="tooltip"
-              style="margin-left:3px;" title="Validates Voxco Questions Count"
-              type="button">Validate Voxco Questions
-      </button>
-      <button class="btn btn-default" ng-click="vm.importIPSOSResponse()" data-toggle="tooltip"
-              style="margin-left:3px;" title="Imports IPSOS survey responses from CSV files"
-              type="button">Import IPSOS Responses
-      </button>
-    <button class="btn btn-default" ng-click="vm.generateIPSOSJobModuleDataFile()" data-toggle="tooltip"
-            style="margin-left:3px;" title="Generates IPSOS Job Module Data File from QSF Files"
-            type="button">Generate IPSOS Job Module Data File
-    </button>
-      <button class="btn btn-default" ng-click="vm.importSurveyResponsesDialog()" data-toggle="tooltip"
-              style="margin-left:3px;" title="Imports survey responses"
-              type="button">Import Survey Response
-      </button>
+  <style>
+    .admin-tools .panel-heading { font-weight: bold; }
+    .admin-tools .panel-heading.collapsible { cursor: pointer; user-select: none; }
+    .admin-tool { display: flex; align-items: baseline; padding: 4px 0; }
+    .admin-tool .btn { flex: 0 0 290px; text-align: left; white-space: normal; margin-right: 12px; }
+    .admin-tool .admin-tool-desc { color: #666; }
+    @media (max-width: 700px) {
+      .admin-tool { display: block; }
+      .admin-tool .btn { width: 100%; margin-bottom: 2px; }
+      .admin-tool .admin-tool-desc { display: block; margin-bottom: 6px; }
+    }
+  </style>
+
+  <div class="admin-tools">
+    <div class="panel panel-default">
+      <div class="panel-heading">Study setup</div>
+      <div class="panel-body">
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.preloadActiveIntro()" type="button"
+                  confirm="Create study specific modules? This first removes the existing study specific module files, then filters every module by the study agents.">
+            Create Study Specific Modules</button>
+          <span class="admin-tool-desc">Filter modules by the study agents to create the study specific module files.</span>
+        </div>
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.purgeModule()" type="button"
+                  confirm="Remove all study specific module files?">
+            Clean up Study Specific Modules</button>
+          <span class="admin-tool-desc">Remove the generated study specific module files.</span>
+        </div>
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.importLibraryDialog()" type="button">
+            Import Library Modules</button>
+          <span class="admin-tool-desc">Import modules from another database's library.</span>
+        </div>
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.importJSONs()" type="button">
+            Import JSONs</button>
+          <span class="admin-tool-desc">Import module JSON files.</span>
+        </div>
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.cleanOrphans()" type="button"
+                  confirm="Delete all questions and answers that have no parent module or question?">
+            Clean Orphan Nodes</button>
+          <span class="admin-tool-desc">Delete questions and answers that have no parent module or question.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel panel-default">
+      <div class="panel-heading">Qualtrics</div>
+      <div class="panel-body">
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.exportAllToQualtrics()" type="button">
+            Export All Surveys to Qualtrics</button>
+          <span class="admin-tool-desc">Export every job module in full, replacing same-named surveys that have no responses.</span>
+        </div>
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.openCopySurveys()" type="button">
+            Copy Qualtrics Surveys</button>
+          <span class="admin-tool-desc">Copy every survey in the Qualtrics account to another Qualtrics user.</span>
+        </div>
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.createQSFTranslationModule()" type="button">
+            Create Qualtrics Translation Module</button>
+          <span class="admin-tool-desc">Create the Qualtrics translation module.</span>
+        </div>
+        <div class="admin-tool">
+          <button class="btn btn-warning" ng-click="vm.importQSFResponses()" type="button"
+                  confirm="This clears the stored Qualtrics responses, then downloads every survey's responses and creates a NEW participant for each one. It is not the AMR import. Continue?"
+                  confirm-title="Import Qualtrics Responses (legacy)">
+            Import Qualtrics Responses (legacy)</button>
+          <span class="admin-tool-desc">Clears stored responses and creates <strong>new</strong> participants from every survey. Not for AMR.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel panel-default">
+      <div class="panel-heading collapsible" ng-click="vm.toggleToolPanel('voxco')">
+        <span class="glyphicon" ng-class="vm.toolPanels.voxco ? 'glyphicon-chevron-down' : 'glyphicon-chevron-right'"></span>
+        Voxco
+      </div>
+      <div class="panel-body" ng-if="vm.toolPanels.voxco">
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.exportAllToVoxco()" type="button">
+            Export All Surveys to Voxco</button>
+          <span class="admin-tool-desc">Export every job module to Voxco.</span>
+        </div>
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.importVoxcoResponse()" type="button">
+            Import Voxco Responses</button>
+          <span class="admin-tool-desc">Download and import responses from the exported Voxco surveys.</span>
+        </div>
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.validateVoxcoQuestions()" type="button">
+            Validate Voxco Questions</button>
+          <span class="admin-tool-desc">Check the question counts in Voxco against OccIDEAS.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel panel-default">
+      <div class="panel-heading collapsible" ng-click="vm.toggleToolPanel('ipsos')">
+        <span class="glyphicon" ng-class="vm.toolPanels.ipsos ? 'glyphicon-chevron-down' : 'glyphicon-chevron-right'"></span>
+        IPSOS
+      </div>
+      <div class="panel-body" ng-if="vm.toolPanels.ipsos">
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.importIPSOSResponse()" type="button">
+            Import IPSOS Responses</button>
+          <span class="admin-tool-desc">Import IPSOS survey responses from CSV files.</span>
+        </div>
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.generateIPSOSJobModuleDataFile()" type="button">
+            Generate IPSOS Job Module Data File</button>
+          <span class="admin-tool-desc">Generate the IPSOS job module data file from the QSF files.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel panel-default">
+      <div class="panel-heading collapsible" ng-click="vm.toggleToolPanel('other')">
+        <span class="glyphicon" ng-class="vm.toolPanels.other ? 'glyphicon-chevron-down' : 'glyphicon-chevron-right'"></span>
+        Other
+      </div>
+      <div class="panel-body" ng-if="vm.toolPanels.other">
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.importSurveyResponsesDialog()" type="button">
+            Import Survey Response</button>
+          <span class="admin-tool-desc">Import survey responses.</span>
+        </div>
+        <div class="admin-tool">
+          <button class="btn btn-default" ng-click="vm.showRandomInterviews()" type="button">
+            Create Random Interviews</button>
+          <span class="admin-tool-desc">Generate random interviews for testing.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel panel-danger">
+      <div class="panel-heading">Danger zone</div>
+      <div class="panel-body">
+        <div class="admin-tool">
+          <button class="btn btn-danger" ng-click="vm.purgeParticipantsBtn()" type="button">
+            Purge Participants</button>
+          <span class="admin-tool-desc">Permanently delete all participants and assessments.</span>
+        </div>
+      </div>
+    </div>
   </div>
+
   <div class="panel panel-default">
     <div class="panel-heading">Configuration</div>
     <div class="panel-body">
@@ -183,8 +252,11 @@
       </table>
     </div>
   </div>
-  <div style="margin-top: 2px; margin-bottom: 2px;">
-    <button aria-label="Left Align" class="btn btn-default"
+  <div class="panel panel-default">
+    <div class="panel-heading">Users</div>
+    <div class="panel-body">
+    <div style="margin-bottom: 6px;">
+    <button aria-label="Add User" class="btn btn-default"
             ng-click="vm.showAddUserDialog()">
       <span aria-hidden="true" class="glyphicon glyphicon-user"></span> Add
       User
@@ -227,6 +299,8 @@
         </td>
       </tr>
     </table>
+  </div>
+    </div>
   </div>
 
 </div>

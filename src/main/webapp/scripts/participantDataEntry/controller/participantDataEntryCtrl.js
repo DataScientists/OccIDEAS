@@ -278,6 +278,17 @@
   		    var detail = theDetails.find(detail => detail.detailName === 'TranscriptSent');
   		    self.transcriptSent = detail;
   		}
+  		// Same as populateParticipantDetails but without re-fetching the job list.
+  		function rebindParticipantDetailFields() {
+            setPriority();
+            setCharCode();
+            setYearOfBirth();
+            setGender();
+            setNumberCode();
+            setComments();
+            setTranscriptSent();
+            groupTheAddresses();
+  		}
   		populateParticipantDetails = function(){
             setPriority();
             setCharCode();
@@ -288,22 +299,117 @@
             setTranscriptSent();
             groupTheAddresses();
             getOtherParticipantJob();
+            rememberSavedValues();
   		}
-        function saveParticipant(){
-            var participant = $rootScope.participant;
-            ParticipantsService.save(participant).then(function(response) {
-                if (response.status === 200) {
-                    console.log('Saved the Participant');
-                    ParticipantsService.getByReferenceNumber($scope.referenceNumber).then(function(response) {
-                        if (response.status === 200) {
-                            var participant = response.data;
-                            $rootScope.participant = participant;
-                            //populateParticipantDetails();
-                            if($rootScope.participant.status === 4){
-                                saveAllParticipantStatusesToComplete();
-                            }
-                        }
-                    });
+        /* ---------- Autosave ----------
+         * The Participant Details fields save on blur (text) or change (selects, checkbox), and only
+         * when a value differs from what was last saved. Saves run one at a time: a save requested
+         * while another is running is queued (and collapsed with any other queued request), so
+         * overlapping requests can't create duplicate detail rows or run the status cascade twice.
+         * self.saveState drives the "Saving… / Saved / Save failed" note in the section heading.
+         */
+        var TRACKED_DETAILS = ['Priority', 'CharCode', 'YearOfBirth', 'Gender', 'NumberCode', 'Comments', 'TranscriptSent'];
+        var saveChain = $q.when();
+        var queuedSave = null;
+        self.saveState = '';
+        self.lastSavedValues = null;
+
+        function normaliseValue(value) {
+            return (value === undefined || value === null) ? '' : String(value);
+        }
+
+        function findDetail(participant, detailName) {
+            var details = (participant && participant.participantDetails) || [];
+            return details.find(detail => detail.detailName === detailName);
+        }
+
+        // Snapshot of the values on the Participant Details form, for change detection.
+        function trackedValues(participant) {
+            var values = { status: normaliseValue(participant && participant.status) };
+            TRACKED_DETAILS.forEach(function(detailName) {
+                var detail = findDetail(participant, detailName);
+                values[detailName] = normaliseValue(detail && detail.detailValue);
+            });
+            return values;
+        }
+
+        function rememberSavedValues() {
+            self.lastSavedValues = trackedValues($rootScope.participant);
+        }
+
+        // Called from the form: save only if something changed since the last save.
+        self.autoSave = function() {
+            if (!$rootScope.participant) {
+                return;
+            }
+            if (angular.equals(trackedValues($rootScope.participant), self.lastSavedValues)) {
+                return;
+            }
+            saveParticipant();
+        };
+
+        // Always saves (used by Edit Addresses / Edit Jobs, adding an address and closing the tab).
+        function saveParticipant() {
+            if (queuedSave) {
+                return queuedSave;
+            }
+            queuedSave = saveChain.then(function() {
+                queuedSave = null;
+                return doSaveParticipant();
+            });
+            saveChain = queuedSave.catch(angular.noop);
+            return queuedSave;
+        }
+
+        function doSaveParticipant() {
+            var sentParticipant = $rootScope.participant;
+            var sentValues = trackedValues(sentParticipant);
+            self.saveState = 'saving';
+            return ParticipantsService.save(sentParticipant).then(function(response) {
+                if (response.status !== 200) {
+                    return $q.reject('Save returned status ' + response.status);
+                }
+                return ParticipantsService.getByReferenceNumber($scope.referenceNumber);
+            }).then(function(response) {
+                if (response.status !== 200) {
+                    return $q.reject('Reload returned status ' + response.status);
+                }
+                var participant = response.data;
+                // Keep anything typed while this save was in flight; a queued save will send it.
+                carryOverEditsMadeDuringSave(sentParticipant, sentValues, participant);
+                $rootScope.participant = participant;
+                // The form fields (vm.gender, vm.comments, ...) point at detail objects inside the
+                // participant. Re-point them at the reloaded copy, otherwise later edits go to the
+                // old objects and the next save silently drops them.
+                rebindParticipantDetailFields();
+                self.lastSavedValues = sentValues;
+                self.saveState = 'saved';
+                if ($rootScope.participant.status === 4) {
+                    saveAllParticipantStatusesToComplete();
+                }
+            }).catch(function(error) {
+                console.error('Saving the participant failed', error);
+                self.saveState = 'error';
+                ngToast.create({
+                    className: 'danger',
+                    content: 'Participant details could not be saved. Please check your connection and try again.',
+                    animation: 'slide'
+                });
+                return $q.reject(error);
+            });
+        }
+
+        function carryOverEditsMadeDuringSave(sentParticipant, sentValues, reloadedParticipant) {
+            var current = trackedValues(sentParticipant);
+            if (current.status !== sentValues.status) {
+                reloadedParticipant.status = sentParticipant.status;
+            }
+            TRACKED_DETAILS.forEach(function(detailName) {
+                if (current[detailName] !== sentValues[detailName]) {
+                    var reloadedDetail = findDetail(reloadedParticipant, detailName);
+                    if (reloadedDetail) {
+                        reloadedDetail.detailValue = findDetail(sentParticipant, detailName).detailValue;
+                    }
                 }
             });
         }
@@ -333,7 +439,81 @@
                     }
                 }
             }
+            buildAddressTable();
         }
+
+        // Columns in the same order as the address entry form; any unexpected field gets an extra column.
+        var ADDRESS_COLUMNS = ['Country', 'Number and Street', 'Suburb/Town', 'State/Province', 'Postcode',
+            'From (M/YYYY)', 'Until (M/YYYY)'];
+        self.addressColumns = ADDRESS_COLUMNS.slice();
+        self.addressRows = [];
+
+        // Turns groupedAddresses (R1 -> [details]) into table rows. Values are placed by field name,
+        // not position, and rows are sorted numerically (R2 before R10). The '----' placeholder that
+        // new addresses start with is shown as an empty cell.
+        function buildAddressTable() {
+            var columns = ADDRESS_COLUMNS.slice();
+            var rows = Object.keys(self.groupedAddresses).map(function(prefix) {
+                var values = {};
+                self.groupedAddresses[prefix].forEach(function(detail) {
+                    var fieldName = detail.detailName.replace(/^R\d+-/, '');
+                    if (columns.indexOf(fieldName) === -1) {
+                        columns.push(fieldName);
+                    }
+                    values[fieldName] = (detail.detailValue === '----') ? '' : detail.detailValue;
+                });
+                return { number: parseInt(prefix.substring(1), 10), values: values };
+            });
+            rows.sort(function(a, b) { return a.number - b.number; });
+            self.addressColumns = columns;
+            self.addressRows = rows;
+        }
+
+        /* ---------- Occupational History table ----------
+         * Read-only columns, in display order. Priority and ANZSCO are rendered separately because
+         * allocators edit them. The table reads straight from vm.otherParticipantJobs (no copies), so
+         * the allocator inputs keep editing the records that "Update Job Allocations" saves.
+         */
+        self.jobColumns = [
+            { name: 'Title', label: 'Title' },
+            { name: 'Employer', label: 'Employer' },
+            { name: 'Address', label: 'Address' },
+            { name: 'Product', label: 'Product' },
+            { name: 'FromDate (M/YYYY)', label: 'From (M/YYYY)' },
+            { name: 'UntilDate (M/YYYY)', label: 'Until (M/YYYY)' },
+            { name: 'AverageHours', label: 'Average Hours' }
+        ];
+        var JOB_SPECIAL_DETAILS = ['Priority', 'ANZSCO'];
+
+        // The first record is the participant's own -P0 entry, which the page has always left out.
+        self.jobsForTable = function() {
+            return (self.otherParticipantJobs || []).slice(1);
+        };
+
+        self.jobDetail = function(job, detailName) {
+            return (job.participantDetails || []).find(detail => detail.detailName === detailName);
+        };
+
+        // Display value; placeholders new jobs start with ('----', '--/----', '-') show as empty.
+        self.jobValue = function(job, detailName) {
+            var detail = self.jobDetail(job, detailName);
+            var value = detail ? detail.detailValue : '';
+            return (value === undefined || value === null || /^[-\/]+$/.test(value)) ? '' : value;
+        };
+
+        // Any job field outside the known columns gets its own column rather than being hidden.
+        self.jobExtraColumns = function() {
+            var known = self.jobColumns.map(column => column.name).concat(JOB_SPECIAL_DETAILS);
+            var extras = [];
+            self.jobsForTable().forEach(function(job) {
+                (job.participantDetails || []).forEach(function(detail) {
+                    if (known.indexOf(detail.detailName) === -1 && extras.indexOf(detail.detailName) === -1) {
+                        extras.push(detail.detailName);
+                    }
+                });
+            });
+            return extras;
+        };
         self.cleanDetailName = function(detailName) {
             return detailName.replace(/^R\d+-/, '');
         };
@@ -399,9 +579,18 @@
 
 			return highestDigit + 1;
 		}
+		// Address and job tabs share $rootScope.participant with this page, so the save (and the reload
+		// it does) must finish before the other tab opens; otherwise the reload can put this participant
+		// back into $rootScope after the other tab has loaded its own record.
+		function saveThenOpen(openTab) {
+		    return saveParticipant().then(openTab);
+		}
+
 		function viewParticipantAddress() {
-		    saveParticipant();
-            $scope.addParticipantAddressTab($rootScope.participant.reference)
+		    var reference = $rootScope.participant.reference;
+		    saveThenOpen(function() {
+		        $scope.addParticipantAddressTab(reference);
+		    });
         }
         self.viewParticipantAddress = viewParticipantAddress;
         function addAddress() {
@@ -478,16 +667,74 @@
         }
         self.removeAddress = removeAddress;
 
+        // Edit button on a job row: open that job's tab.
+        self.editJob = function(job) {
+            saveThenOpen(function() {
+                $scope.addParticipantJobTab(job.reference);
+            });
+        };
+
+        // Add Job: the next job is the highest existing J number + 1 (J1-J3 -> J4). The job list is
+        // fetched fresh so the number is right even if the table hasn't finished loading.
         function addJobHistoryParticipant() {
-            saveParticipant();
-            var theReferenceNumber = $rootScope.participant.reference;
-
-            var nextJobHistoryReferenceNumber = splitAndIncrementLast(theReferenceNumber);
-
-            $scope.addParticipantJobTab(nextJobHistoryReferenceNumber);
-
+            var prefix = self.referenceNumberPrefix;
+            // Deleted jobs count too (server side), so a removed job's number is never reused.
+            saveThenOpen(function() {
+                return ParticipantsService.getNextJobNumber(prefix).then(function(nextNumber) {
+                    $scope.addParticipantJobTab(prefix + '-J' + nextNumber);
+                });
+            });
         }
         self.addJobHistoryParticipant = addJobHistoryParticipant;
+
+        // Remove button on a job row. Blocked if another job is "SameAs" this one, or if its interview
+        // has started (status != 0; also enforced by the server). Removal is a soft delete.
+        self.removeJob = function(job) {
+            var jobNumber = self.extractAfterHyphen(job.reference);
+            var jobs = self.jobsForTable();
+
+            if (jobs.some(other => other.mappedTo === undefined)) {
+                showRemoveJobMessage('The job allocations are still loading. Please try again in a moment.');
+                return;
+            }
+            var sameAsJobs = jobs.filter(other => other !== job && other.mappedTo === 'SameAs-' + jobNumber)
+                .map(other => self.extractAfterHyphen(other.reference));
+            if (sameAsJobs.length) {
+                showRemoveJobMessage(jobNumber + ' can\'t be removed because ' + sameAsJobs.join(', ')
+                    + (sameAsJobs.length > 1 ? ' are' : ' is') + ' marked "Same as ' + jobNumber
+                    + '". Change ' + (sameAsJobs.length > 1 ? 'their allocations' : 'its allocation') + ' first.');
+                return;
+            }
+            if (job.status !== 0) {
+                showRemoveJobMessage(jobNumber + ' can\'t be removed because its interview has started. '
+                    + 'Please contact your system administrator.');
+                return;
+            }
+
+            var description = [self.jobValue(job, 'Title'), self.jobValue(job, 'Employer')].filter(Boolean).join(' at ');
+            if (!confirm('Remove ' + jobNumber + (description ? ' – ' + description : '')
+                    + '? This can\'t be undone from the app.')) {
+                return;
+            }
+            ParticipantsService.removeJob(job.idParticipant).then(function() {
+                self.otherParticipantJobs = self.otherParticipantJobs.filter(other => other !== job);
+                $scope.sameAsList = ($scope.sameAsList || []).filter(item => item !== 'SameAs-' + jobNumber);
+                $scope.closeTabByTitle('Job ' + job.reference);
+                ngToast.create({ className: 'success', content: jobNumber + ' removed', animation: 'slide' });
+            }, function(message) {
+                showRemoveJobMessage(message);
+            });
+        };
+
+        function showRemoveJobMessage(message) {
+            ngToast.create({
+                className: 'danger',
+                content: message,
+                dismissButton: true,
+                dismissOnTimeout: false,
+                animation: 'slide'
+            });
+        }
 
         function getOtherParticipantJob() {
 			ParticipantsService.getByReferenceNumberPrefix(self.referenceNumberPrefix).then(function(response) {

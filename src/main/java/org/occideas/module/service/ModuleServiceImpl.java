@@ -546,7 +546,7 @@ public class ModuleServiceImpl implements ModuleService {
 
 	@Override
 	@Async("threadPoolTaskExecutor")
-	public void manualBuildQSF(Long id, boolean filter) {
+	public void manualBuildQSF(Long id, boolean filter, boolean replaceExisting) {
 		JobModule jobModule = dao.get(id);
 		if (Objects.nonNull(jobModule)) {
 			if (qualtricsConfig.isExpandModules()) {
@@ -554,7 +554,7 @@ public class ModuleServiceImpl implements ModuleService {
 				if (filter) {
 					filterIdNodes = getFilterStudyAgent(id);
 				}
-				qsfConversionService.uploadQSF(jobModule, filterIdNodes);
+				qsfConversionService.uploadQSF(jobModule, filterIdNodes, replaceExisting);
 			} else {
 				studyAgentUtil.buildQSF(mapper.convertToModuleVO(jobModule, true), filter, false);
 			}

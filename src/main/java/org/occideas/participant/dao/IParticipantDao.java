@@ -43,6 +43,9 @@ public interface IParticipantDao {
   
   List<Participant> getByReferenceNumberPrefix(String referenceNumberPrefix);
 
+  // All references starting with <prefix>-J, INCLUDING soft-deleted jobs (used to pick the next job number).
+  List<String> getJobReferencesIncludingDeleted(String referenceNumberPrefix);
+
   void deleteAll();
 
   void softDeleteAll();

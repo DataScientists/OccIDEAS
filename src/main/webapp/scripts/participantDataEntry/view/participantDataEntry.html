@@ -7,6 +7,11 @@
 			<button class="btn btn-default btn-xs" ng-click="vm.hideShowParticipantDetails()"								>
 				<span class="glyphicon" ng-class="{'glyphicon-eye-open': showParticipantDetails, 'glyphicon-eye-close': !showParticipantDetails}"></span>
 			</button>
+			<small class="text-muted" ng-if="vm.saveState === 'saving'">Saving&hellip;</small>
+			<small class="text-success" ng-if="vm.saveState === 'saved'"><span class="glyphicon glyphicon-ok"></span> Saved</small>
+			<small class="text-danger" ng-if="vm.saveState === 'error'">Save failed
+				<button class="btn btn-default btn-xs" ng-click="vm.saveParticipant()">Retry</button>
+			</small>
 		</legend>
 		<table ng-if="showParticipantDetails">
 			<tbody>
@@ -17,19 +22,19 @@
 				<tr>
 					<td><label for="4CharCode">4 Character Code:</label></td>
 					<td><input ng-focus="selectText($event)" style="width: 50px;" type="text" id="4CharCode"
-						name="4CharCode" permission="['ROLE_DATAENTRY']"
+						name="4CharCode" permission="['ROLE_DATAENTRY']" ng-blur="vm.autoSave()"
 						ng-model="vm.charCode.detailValue"><span permission="['ROLE_INTERVIEWERA','ROLE_ALLOCATOR']">{{vm.charCode.detailValue}}</span></td>
 				</tr>
 				<tr>
 					<td><label for="yearOfBirth">Year of Birth:</label></td>
 					<td><select id="yearOfBirth" ng-model="vm.yearOfBirth.detailValue"
-						ng-options="yearOfBirth for yearOfBirth in yearsOfBirth"
+						ng-options="yearOfBirth for yearOfBirth in yearsOfBirth" ng-change="vm.autoSave()"
 						permission="['ROLE_DATAENTRY']">
 					</select><span permission="['ROLE_INTERVIEWERA','ROLE_ALLOCATOR']">{{vm.yearOfBirth.detailValue}}</span></td>
 				</tr>
 				<tr>
 					<td><label for="gender">Sex:</label></td>
-					<td><select id="gender" name="gender" ng-model="vm.gender.detailValue"
+					<td><select id="gender" name="gender" ng-model="vm.gender.detailValue" ng-change="vm.autoSave()"
 						permission="['ROLE_DATAENTRY']">
 							<option value="male">Male</option>
 							<option value="female">Female</option>
@@ -39,31 +44,26 @@
 				<tr>
 					<td><label for="numberCode">Last 4 Digits of Phone Number:</label></td>
 					<td><input ng-focus="selectText($event)" style="width: 50px;" type="text" id="numberCode"
-						name="numberCode" ng-model="vm.numberCode.detailValue"
+						name="numberCode" ng-model="vm.numberCode.detailValue" ng-blur="vm.autoSave()"
 						permission="['ROLE_DATAENTRY']"><span permission="['ROLE_INTERVIEWERA','ROLE_ALLOCATOR']">{{vm.numberCode.detailValue}}</span></td>
 				</tr>
 				<tr>
 					<td><label for="comments">Comments about Participant:</label></td>
 					<td><textarea id="comments" name="comments" rows="4"
-							ng-model="vm.comments.detailValue"></textarea></td>
+							ng-model="vm.comments.detailValue" ng-blur="vm.autoSave()"></textarea></td>
 				</tr>
 				<tr>
 					<td><label for="participantStatus">Participant Status:</label></td>
 					<td>
-						<select id="participantStatus" ng-model="participant.status" ng-options="participantStatus.value as participantStatus.text for participantStatus in participantStatusList">
+						<select id="participantStatus" ng-model="participant.status" ng-change="vm.autoSave()" ng-options="participantStatus.value as participantStatus.text for participantStatus in participantStatusList">
 						</select>
 					</td>
 				</tr>
 				<tr>
 					<td><label for="transcript">Transcript Sent:</label></td>
 					<td><input id="transcript" ng-checked="vm.transcriptSent.detailValue === 'true'"
-						ng-model="vm.transcriptSent.detailValue" style="position: static;"
+						ng-model="vm.transcriptSent.detailValue" ng-change="vm.autoSave()" style="position: static;"
 						type="checkbox" /></td>
-					<td>
-						<button class="btn btn-default btn-sm" ng-click="vm.saveParticipant()">
-						<span>Save Details</span>
-						</button>
-					</td>
 				</tr>
 			</tbody>
 		</table>
@@ -73,91 +73,118 @@
 			<button class="btn btn-default btn-xs" ng-click="vm.hideShowResidentialHistory()"								>
 				<span class="glyphicon" ng-class="{'glyphicon-eye-open': showResidentialHistory, 'glyphicon-eye-close': !showResidentialHistory}"></span>
 			</button>
+			<button class="btn btn-default btn-xs" ng-click="vm.viewParticipantAddress()"
+				permission="['ROLE_DATAENTRY']">
+				<span>Edit Addresses</span>
+			</button>
 		</legend>
-		<table style="width: 100%" ng-if="showResidentialHistory">
-			<tbody>
-			<tr ng-repeat="(group, details) in vm.groupedAddresses">
-				<td><label>{{group}}</label></td>
-
-				<td ng-repeat="detail in details">{{ vm.cleanDetailName(detail.detailName) }}:<label>{{detail.detailValue}}</label></td>
-
-			</tr>
-			</tbody>
-		</table>
+		<div ng-if="showResidentialHistory">
+			<table class="table table-condensed table-striped" ng-if="vm.addressRows.length">
+				<thead>
+				<tr>
+					<th>#</th>
+					<th ng-repeat="column in vm.addressColumns">{{column}}</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr ng-repeat="row in vm.addressRows">
+					<td>{{row.number}}</td>
+					<td ng-repeat="column in vm.addressColumns">{{row.values[column]}}</td>
+				</tr>
+				</tbody>
+			</table>
+			<p class="text-muted" ng-if="!vm.addressRows.length">No addresses recorded</p>
+		</div>
 	</fieldset>
 	<div></div>
 	<hr/>
 	<fieldset>
-		<legend>Occupational History</span>:
+		<legend>Occupational History:
 			<button class="btn btn-default btn-xs" ng-click="vm.hideShowOccupationalHistory()"								>
 				<span class="glyphicon" ng-class="{'glyphicon-eye-open': showOccupationalHistory, 'glyphicon-eye-close': !showOccupationalHistory}"></span>
 			</button>
+			<button class="btn btn-default btn-xs" ng-click="vm.addJobHistoryParticipant()"
+				permission="['ROLE_DATAENTRY']">
+				<span class="glyphicon glyphicon-plus"></span> Add Job
+			</button>
 		</legend>
-		<!-- Data Entry View -->
-		<table style="width: 100%" permission="['ROLE_INTERVIEWERA','ROLE_DATAENTRY']" ng-if="showOccupationalHistory">
-			<tbody>
+		<!-- Data Entry / Interviewer A View (read-only) -->
+		<div permission="['ROLE_INTERVIEWERA','ROLE_DATAENTRY']" ng-if="showOccupationalHistory">
+			<table class="table table-condensed table-striped" ng-if="vm.jobsForTable().length">
+				<thead>
+				<tr>
+					<th>Job</th>
+					<th ng-repeat="column in vm.jobColumns">{{column.label}}</th>
+					<th ng-repeat="extra in vm.jobExtraColumns()">{{extra}}</th>
+					<th>Priority</th>
+					<th permission="['ROLE_DATAENTRY']"></th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr ng-repeat="job in vm.jobsForTable()">
+					<td>{{ vm.extractAfterHyphen(job.reference) }}</td>
+					<td ng-repeat="column in vm.jobColumns">{{ vm.jobValue(job, column.name) }}</td>
+					<td ng-repeat="extra in vm.jobExtraColumns()">{{ vm.jobValue(job, extra) }}</td>
+					<td>{{ vm.jobValue(job, 'Priority') }}</td>
+					<td permission="['ROLE_DATAENTRY']">
+						<button class="btn btn-default btn-xs" ng-click="vm.editJob(job)">
+							<span class="glyphicon glyphicon-pencil"></span> Edit
+						</button>
+						<button class="btn btn-default btn-xs" ng-click="vm.removeJob(job)">
+							<span class="glyphicon glyphicon-trash"></span> Remove
+						</button>
+					</td>
+				</tr>
+				</tbody>
+			</table>
+			<p class="text-muted" ng-if="!vm.jobsForTable().length">No jobs recorded</p>
+		</div>
 
-			<tr ng-repeat="participant in vm.otherParticipantJobs"
-				ng-if="!$first">
-				<td>{{ vm.extractAfterHyphen(participant.reference) }}</td>
-				<td></td>
-
-				<td ng-repeat="detail in participant.participantDetails">
-
-
-					<span ng-if="(detail.detailName != 'ANZSCO')">
-						{{ vm.extractAfterHyphen(detail.detailName) }}:
-						<label>{{detail.detailValue}}</label>
-					</span>
-
-				</td>
-
-			</tr>
-			</tbody>
-		</table>
-
-		<hr/>
-		<!-- Allocator View -->
-		<table style="width: 100%" permission="['ROLE_ALLOCATOR']" ng-if="showOccupationalHistory">
-			<tbody>
-
-			<tr ng-repeat="participant in vm.otherParticipantJobs"
-				ng-if="!$first">
-				<td>{{ vm.extractAfterHyphen(participant.reference) }}</td>
-				<td></td>
-
-				<td ng-repeat="detail in participant.participantDetails">
-
-					{{detail.detailName}}:
-					<span ng-if="(detail.detailName != 'Priority') && (detail.detailName != 'ANZSCO')">
-							<label>{{detail.detailValue}}</label>
-						</span>
-
-					<span ng-if="detail.detailName === 'Priority'">
-							<input ng-focus="selectText($event)"
-								   type="text" style="width: 30px;" id="priority" name="priority"
-								   ng-model="detail.detailValue">
-
-							<select id="jobModule"
-									ng-model="participant.mappedTo"
-									ng-options="jobModule for jobModule in jobModules">
-							</select>
-							<select id="sameAs" ng-if="startsWithSameAs(participant.mappedTo)"
-									ng-model="participant.mappedTo"
-									ng-options="sameAs for sameAs in sameAsList">
-								<option>*</option>
-							</select>
-						</span>
-					<span ng-if="detail.detailName === 'ANZSCO'">
-							<input ng-focus="selectText($event)"
-								   type="text" style="width: 70px;" id="anzsco" name="anzsco"
-								   ng-model="detail.detailValue">
-						</span>
-				</td>
-
-			</tr>
-			</tbody>
-		</table>
+		<!-- Allocator View: same table, with Priority, ANZSCO and Allocation editable -->
+		<div permission="['ROLE_ALLOCATOR']" ng-if="showOccupationalHistory">
+			<table class="table table-condensed table-striped" ng-if="vm.jobsForTable().length">
+				<thead>
+				<tr>
+					<th>Job</th>
+					<th ng-repeat="column in vm.jobColumns">{{column.label}}</th>
+					<th ng-repeat="extra in vm.jobExtraColumns()">{{extra}}</th>
+					<th>Priority</th>
+					<th>ANZSCO</th>
+					<th>Allocation</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr ng-repeat="job in vm.jobsForTable()"
+					ng-init="priorityDetail = vm.jobDetail(job, 'Priority'); anzscoDetail = vm.jobDetail(job, 'ANZSCO')">
+					<td>{{ vm.extractAfterHyphen(job.reference) }}</td>
+					<td ng-repeat="column in vm.jobColumns">{{ vm.jobValue(job, column.name) }}</td>
+					<td ng-repeat="extra in vm.jobExtraColumns()">{{ vm.jobValue(job, extra) }}</td>
+					<td>
+						<input ng-if="priorityDetail" ng-focus="selectText($event)"
+							   type="text" style="width: 30px;" name="priority"
+							   ng-model="priorityDetail.detailValue">
+					</td>
+					<td>
+						<input ng-if="anzscoDetail" ng-focus="selectText($event)"
+							   type="text" style="width: 70px;" name="anzsco"
+							   ng-model="anzscoDetail.detailValue">
+					</td>
+					<td>
+						<select name="jobModule"
+								ng-model="job.mappedTo"
+								ng-options="jobModule for jobModule in jobModules">
+						</select>
+						<select name="sameAs" ng-if="startsWithSameAs(job.mappedTo)"
+								ng-model="job.mappedTo"
+								ng-options="sameAs for sameAs in sameAsList">
+							<option>*</option>
+						</select>
+					</td>
+				</tr>
+				</tbody>
+			</table>
+			<p class="text-muted" ng-if="!vm.jobsForTable().length">No jobs recorded</p>
+		</div>
 
 		<div permission="['ROLE_ALLOCATOR']" ng-if="showOccupationalHistory">
 			<button class="btn btn-default btn-sm"
@@ -257,34 +284,6 @@
 			</div>
 
 
-	</fieldset>
-	<hr/>
-	<div></div>
-	<div></div>
-	<div></div>
-	<div></div>
-	<fieldset>
-		<legend>Action Buttons:</legend>
-		<div>
-			<button class="btn btn-default btn-sm"
-				ng-click="vm.saveParticipant()">
-				<span>Save Details</span>
-			</button>
-			|
-
-			<button class="btn btn-default btn-sm"
-				ng-click="vm.viewParticipantAddress()"
-				permission="['ROLE_DATAENTRY']">
-				<span>Addresses</span>
-			</button>
-			|
-			<button class="btn btn-default btn-sm"
-				ng-click="vm.addJobHistoryParticipant()"
-				permission="['ROLE_DATAENTRY']">
-				<span>Jobs</span>
-			</button>
-
-		</div>
 	</fieldset>
 </div>
 

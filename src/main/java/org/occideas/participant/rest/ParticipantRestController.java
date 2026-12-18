@@ -64,6 +64,32 @@ public class ParticipantRestController implements BaseRestController<Participant
 	}
   
   @GET
+  @Path(value = "/nextJobNumber")
+  @Produces(value = MediaType.APPLICATION_JSON_VALUE)
+  public Response getNextJobNumber(@QueryParam("referenceNumberPrefix") String referenceNumberPrefix) {
+    try {
+      return Response.ok(service.getNextJobNumber(referenceNumberPrefix)).build();
+    } catch (Throwable e) {
+      e.printStackTrace();
+      return Response.status(Status.BAD_REQUEST).type("text/plain").entity(e.getMessage()).build();
+    }
+  }
+
+  @POST
+  @Path(value = "/removeJob")
+  public Response removeJob(@QueryParam("idParticipant") long idParticipant) {
+    try {
+      service.removeJob(idParticipant);
+    } catch (IllegalStateException e) {
+      return Response.status(Status.CONFLICT).type("text/plain").entity(e.getMessage()).build();
+    } catch (Throwable e) {
+      e.printStackTrace();
+      return Response.status(Status.BAD_REQUEST).type("text/plain").entity(e.getMessage()).build();
+    }
+    return Response.ok().build();
+  }
+
+  @GET
   @Path(value = "/getlist")
   @Produces(value = MediaType.APPLICATION_JSON_VALUE)
   public Response listAll() {

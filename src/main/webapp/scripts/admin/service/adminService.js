@@ -165,6 +165,22 @@
       });
     }
 
+    var exportAllToQualtricsPreview = function(){
+      return $http.get(adminEndpoint + '/exportAllToQualtrics/preview', {
+        cache: false
+      }).then(function(response) {
+        return response;
+      });
+    }
+
+    var exportAllToQualtrics = function(replaceExisting){
+      return $http.get(adminEndpoint + '/exportAllToQualtrics?replace=' + (replaceExisting === false ? 'false' : 'true'), {
+        cache: false
+      }).then(function(response) {
+        return response;
+      });
+    }
+
     var exportAllToVoxco = function(){
       return $http.get(adminEndpoint + '/exportAllToVoxco', {
         cache: false
@@ -239,6 +255,8 @@
       importLibrary: importLibrary,
       deleteQSFSurveys: deleteQSFSurveys,
       importQSFResponses: importQSFResponses,
+      exportAllToQualtricsPreview: exportAllToQualtricsPreview,
+      exportAllToQualtrics: exportAllToQualtrics,
       copySurveys: copySurveys,
       exportAllToVoxco: exportAllToVoxco,
       importVoxcoResponse: importVoxcoResponse,

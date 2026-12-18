@@ -44,6 +44,18 @@ public interface IQSFClient {
 
     Response listSurvey();
 
+    /** IDs of every survey in the account whose name is exactly {@code name} (all pages). */
+    java.util.List<String> findSurveyIdsByName(String name);
+
+    /** Recorded (non-test) responses in a survey; -1 if it could not be read. */
+    int getRecordedResponseCount(String surveyId);
+
+    /**
+     * Ensures the survey flow starts with an Embedded Data element for {@code field}, so a value passed in the
+     * survey link (e.g. ?AMRID=ABC123-J1) is saved with each response. Does nothing if the field already exists.
+     */
+    void ensureEmbeddedDataField(String surveyId, String field);
+
     Response updateFlow(String surveyId, Flow flow);
 
     Response createExportResponse(String surveyId, SurveyExportRequest request);

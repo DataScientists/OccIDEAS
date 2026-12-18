@@ -12,6 +12,16 @@
 	<md-dialog-content>
 	<div class="md-dialog-content">
 			Choose option to Export {{$modelValue.idNode}}-{{$modelValue.name}} to Qualtrics
+			<div style="margin-top:16px;">
+				<md-checkbox ng-model="qsfExport.replaceExisting" aria-label="Replace existing survey"
+							 style="margin-bottom:4px;">
+					Replace existing survey: delete any Qualtrics survey already named
+					"{{$modelValue.name}}" before exporting
+				</md-checkbox>
+				<div style="color:#777; font-size:12px; margin-left:20px;">
+					Stops without deleting anything if that survey has recorded responses.
+				</div>
+			</div>
 	</div>
 	</md-dialog-content>
 

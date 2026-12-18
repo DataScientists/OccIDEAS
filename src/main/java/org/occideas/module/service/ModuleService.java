@@ -55,7 +55,7 @@ public interface ModuleService {
 	ModuleVO getStudyAgentJSON(Long id);
 
     @Async
-    void manualBuildQSF(Long id, boolean filter);
+    void manualBuildQSF(Long id, boolean filter, boolean replaceExisting);
 
     Integer getModuleTranslationTotalCount(String idNode);
 
